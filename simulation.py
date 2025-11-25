@@ -10,8 +10,8 @@ from visualizacion import graficas_roles, mapa_final, animar_mapa
 
 def ejecutar_simulacion():
     ANCHO, ALTO = 7, 7
-    N_PERSONAS = 15
-    N_MONEDAS_INICIALES = 30
+    N_PERSONAS = 8
+    N_MONEDAS_INICIALES = 20
     TURNOS_MAX = 50
 
     # Definición de territorios
@@ -64,7 +64,7 @@ def ejecutar_simulacion():
 
     # NUEVO: historial de posiciones para el replay
     historial_posiciones = []
-
+    historial_monedas = []      
     # NUEVO: logs por turno (para explicar qué ha pasado)
     logs_turnos = []
 
@@ -149,15 +149,19 @@ def ejecutar_simulacion():
         frame = []
         for p in personas:
             frame.append({
+                "id": p.id,
                 "x": p.x,
                 "y": p.y,
                 "rol": p.rol,
-                "viva": p.viva
+                "viva": p.viva,
+                "riqueza": p.riqueza
             })
         historial_posiciones.append(frame)
 
         # NUEVO: guardar texto de este turno
         logs_turnos.append(logs_t)
+        frame_monedas = [{"x": m["x"], "y": m["y"]} for m in monedas]
+        historial_monedas.append(frame_monedas)
 
     # 6) Métricas finales
     metricas = utils.calcular_metricas_finales(
@@ -208,7 +212,15 @@ def ejecutar_simulacion():
 
     # 9) Replay del mapa (animación)
     print("\nMostrando animación del mapa (reproducción de todos los turnos)...")
-    animar_mapa(historial_posiciones, territorios, ANCHO, ALTO)
+    animar_mapa(
+        historial_posiciones,
+        historial_monedas,
+        territorios,
+        ANCHO,
+        ALTO,
+        intervalo=1000   # 1000 ms = 1 segundo entre turnos
+    )
+
 
 
 if __name__ == "__main__":

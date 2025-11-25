@@ -3,6 +3,8 @@
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 from matplotlib.lines import Line2D
+from matplotlib.animation import FuncAnimation
+
 
 
 def graficas_roles(historial, roles):
@@ -49,24 +51,15 @@ def graficas_roles(historial, roles):
 
 def mapa_final(personas, monedas, territorios, ancho, alto):
     """
-    Mapa visual del turno final:
-    - Cada persona viva = punto coloreado según rol.
-    - Cada moneda = punto amarillo.
-    - Cada territorio = rectángulo semitransparente.
+    Mapa visual del turno final con:
+    - tablero cuadriculado a la izquierda
+    - panel de estado de individuos a la derecha
     """
-    fig, ax = plt.subplots()
+    fig, (ax_grid, ax_info) = plt.subplots(
+        1, 2, figsize=(9, 5),
+        gridspec_kw={"width_ratios": [3, 1]}
+    )
 
-    # territorios
-    for t in territorios:
-        rect = Rectangle(
-            (t.x_min, t.y_min),
-            t.x_max - t.x_min + 1,
-            t.y_max - t.y_min + 1,
-            alpha=0.2
-        )
-        ax.add_patch(rect)
-
-    # personas
     colores_por_rol = {
         "recolector": "green",
         "guerrero": "red",
@@ -74,94 +67,195 @@ def mapa_final(personas, monedas, territorios, ancho, alto):
         "explorador": "orange",
         "avaro": "purple",
     }
+
+    # === PARTE IZQUIERDA: TABLERO ===
+    # territorios (si quieres sombrearlos)
+    for t in territorios:
+        rect = Rectangle(
+            (t.x_min, t.y_min),
+            t.x_max - t.x_min + 1,
+            t.y_max - t.y_min + 1,
+            alpha=0.15
+        )
+        ax_grid.add_patch(rect)
+
+    # personas vivas (cuadrados con letra del rol)
     for p in personas:
         if not p.viva:
             continue
-        ax.scatter(
-            p.x + 0.5,
-            p.y + 0.5,
-            s=30,
-            c=colores_por_rol.get(p.rol, "black")
+        color = colores_por_rol.get(p.rol, "gray")
+        # cuadrado
+        rect = Rectangle((p.x, p.y), 1, 1,
+                         facecolor=color, edgecolor="black")
+        ax_grid.add_patch(rect)
+        # letra en el centro (primera letra del rol)
+        letra = p.nombre[0].upper()
+        ax_grid.text(
+            p.x + 0.5, p.y + 0.5, letra,
+            ha="center", va="center",
+            color="white", fontsize=10, fontweight="bold"
         )
 
-    # monedas
-    if monedas:
-        xs = [m["x"] + 0.5 for m in monedas]
-        ys = [m["y"] + 0.5 for m in monedas]
-        ax.scatter(xs, ys, marker="*", s=20, c="yellow")
+    # monedas como círculos amarillos
+    for m in monedas:
+        ax_grid.scatter(
+            m["x"] + 0.5, m["y"] + 0.5,
+            s=200, marker="o",
+            facecolors="yellow", edgecolors="black", linewidths=1.5
+        )
 
-    # === LEYENDA PARA LOS COLORES DE LOS PUNTOS ===
-    handles_roles = [
-        Line2D([0], [0], marker='o', linestyle='', color=color, label=rol)
-        for rol, color in colores_por_rol.items()
-    ]
-    handle_monedas = Line2D(
-        [0], [0], marker='*', linestyle='', color='yellow', label='Monedas'
-    )
+    # cuadrícula
+    ax_grid.set_xlim(0, ancho)
+    ax_grid.set_ylim(0, alto)
+    ax_grid.set_xticks(range(ancho + 1))
+    ax_grid.set_yticks(range(alto + 1))
+    ax_grid.grid(True, which="both", linestyle="--", alpha=0.3)
+    ax_grid.set_aspect("equal")
+    ax_grid.invert_yaxis()
+    ax_grid.set_title("Mapa final")
 
-    ax.legend(handles=handles_roles + [handle_monedas],
-              title="Leyenda",
-              loc="upper right")
+    # === PARTE DERECHA: ESTADO DE INDIVIDUOS ===
+    ax_info.set_title("Estado de Individuos")
+    ax_info.axis("off")
 
-    ax.set_xlim(0, ancho)
-    ax.set_ylim(0, alto)
-    ax.set_aspect("equal")
-    ax.set_title("Mapa del turno final")
-    ax.invert_yaxis()
+    vivos = [p for p in personas if p.viva]
+    vivos.sort(key=lambda p: p.id)
+
+    y = 0.95
+    dy = 0.08
+    for p in vivos:
+        ax_info.text(0.0, y, f"Ind {p.id}", transform=ax_info.transAxes,
+                     fontsize=9, fontweight="bold")
+        y -= dy
+        ax_info.text(0.0, y, f"Rol: {p.rol}", transform=ax_info.transAxes,
+                     fontsize=8)
+        y -= dy
+        ax_info.text(0.0, y,
+                     f"Estado: VIVO  Pos: ({p.x}, {p.y})",
+                     transform=ax_info.transAxes, fontsize=8)
+        y -= dy
+        ax_info.text(0.0, y, f"Monedas: {p.riqueza}",
+                     transform=ax_info.transAxes, fontsize=8)
+        y -= dy
+
+        if y < 0.05:
+            break  # por si no caben todos
+
+    plt.tight_layout()
     plt.show()
 
-# ... (dejas tus funciones anteriores: graficas_roles, mapa_final, etc.)
-
-def animar_mapa(historial_posiciones, territorios, ancho, alto, intervalo=0.2):
+def animar_mapa(historial_posiciones, historial_monedas,
+                territorios, ancho, alto, intervalo=1000):
     """
-    Reproduce la simulación paso a paso en un mapa:
-    - historial_posiciones: lista de frames, cada uno es una lista de dicts
-      con keys: x, y, rol, viva
-    - intervalo: segundos entre fotogramas
+    Reproduce la simulación paso a paso en un mapa tipo tablero + panel,
+    parecido a la imagen, usando FuncAnimation.
+
+    intervalo: milisegundos entre fotogramas (1000 = 1 segundo)
     """
-    plt.ion()
-    fig, ax = plt.subplots()
+    fig, (ax_grid, ax_info) = plt.subplots(
+        1, 2, figsize=(9, 5),
+        gridspec_kw={"width_ratios": [3, 1]}
+    )
 
-    for frame_idx, frame in enumerate(historial_posiciones):
-        ax.clear()
+    colores_por_rol = {
+        "recolector": "green",
+        "guerrero": "red",
+        "comerciante": "blue",
+        "explorador": "orange",
+        "avaro": "purple",
+    }
 
-        # Dibujar territorios
+    def dibujar_frame(frame_idx):
+        ax_grid.clear()
+        ax_info.clear()
+
+        personas_frame = historial_posiciones[frame_idx]
+        monedas_frame = historial_monedas[frame_idx]
+
+        # ===== TABLERO =====
+        # territorios
         for t in territorios:
             rect = Rectangle(
                 (t.x_min, t.y_min),
                 t.x_max - t.x_min + 1,
                 t.y_max - t.y_min + 1,
-                alpha=0.2,
-                label=t.nombre
+                alpha=0.15
             )
-            ax.add_patch(rect)
+            ax_grid.add_patch(rect)
 
-        # Personas de este turno
-        colores_por_rol = {
-            "recolector": "green",
-            "guerrero": "red",
-            "comerciante": "blue",
-            "explorador": "orange",
-            "avaro": "purple",
-        }
-
-        for p in frame:
+        # personas vivas
+        vivos = []
+        for p in personas_frame:
             if not p["viva"]:
                 continue
-            ax.scatter(
-                p["x"] + 0.5,
-                p["y"] + 0.5,
-                s=30,
-                c=colores_por_rol.get(p["rol"], "black")
+            vivos.append(p)
+            color = colores_por_rol.get(p["rol"], "gray")
+            rect = Rectangle((p["x"], p["y"]), 1, 1,
+                             facecolor=color, edgecolor="black")
+            ax_grid.add_patch(rect)
+            letra = p["rol"][0].upper()
+            ax_grid.text(
+                p["x"] + 0.5, p["y"] + 0.5, letra,
+                ha="center", va="center",
+                color="white", fontsize=10, fontweight="bold"
             )
 
-        ax.set_xlim(0, ancho)
-        ax.set_ylim(0, alto)
-        ax.set_aspect("equal")
-        ax.set_title(f"Turno {frame_idx}")
-        ax.invert_yaxis()
+        # monedas
+        for m in monedas_frame:
+            ax_grid.scatter(
+                m["x"] + 0.5, m["y"] + 0.5,
+                s=200, marker="o",
+                facecolors="yellow", edgecolors="black", linewidths=1.5
+            )
 
-        plt.pause(intervalo)
+        ax_grid.set_xlim(0, ancho)
+        ax_grid.set_ylim(0, alto)
+        ax_grid.set_xticks(range(ancho + 1))
+        ax_grid.set_yticks(range(alto + 1))
+        ax_grid.grid(True, which="both", linestyle="--", alpha=0.3)
+        ax_grid.set_aspect("equal")
+        ax_grid.invert_yaxis()
+        ax_grid.set_title(f"Turno {frame_idx}")
 
-    plt.ioff()
+        # ===== PANEL DE ESTADO =====
+        ax_info.set_title("Estado de Individuos")
+        ax_info.axis("off")
+
+        # Ordenarlos por id
+        vivos.sort(key=lambda p: p["id"])
+
+        # Ajustamos espaciado para que quepan 8
+        y = 0.97
+        dy = 0.045   # más pequeño: caben más líneas
+
+        for p in vivos:
+            ax_info.text(
+                0.0, y,
+                f"Ind {p['id']}  Rol: {p['rol']}",
+                transform=ax_info.transAxes,
+                fontsize=8, fontweight="bold"
+            )
+            y -= dy
+            ax_info.text(
+                0.0, y,
+                f"Estado: VIVO  Pos: ({p['x']}, {p['y']})  Monedas: {p['riqueza']}",
+                transform=ax_info.transAxes,
+                fontsize=7
+            )
+            y -= dy
+
+
+        return []
+
+    anim = FuncAnimation(
+        fig,
+        dibujar_frame,
+        frames=len(historial_posiciones),
+        interval=intervalo,
+        blit=False,
+        repeat=False
+    )
+
+    plt.tight_layout()
     plt.show()
+

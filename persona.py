@@ -8,7 +8,7 @@ ROLES = ["recolector", "guerrero", "comerciante", "explorador", "avaro"]
 class Persona:
     _next_id = 0
 
-    def __init__(self, x, y, rol=None, turno_nacimiento=0):
+    def __init__(self, x, y, rol=None, turno_nacimiento=0, nombre=None):
         self.id = Persona._next_id
         Persona._next_id += 1
 
@@ -23,6 +23,8 @@ class Persona:
 
         self.kills = 0
         self.comercios = 0
+
+        self.nombre = nombre or f"Ind{self.id}"
 
     def posicion(self):
         return (self.x, self.y)

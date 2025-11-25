@@ -86,8 +86,9 @@ def resolver_combate(personas_celda, turno, territorios,
     registrar_muerte(perdedor, turno, territorios,
                      muertes_por_rol, muertes_por_territorio)
 
-    texto = (f"En la casilla ({x}, {y}), el {ganador.rol} #{ganador.id} "
-             f"ha derrotado al {perdedor.rol} #{perdedor.id}.")
+    texto = (f"En la casilla ({x}, {y}), {ganador.nombre} ({ganador.rol}) "
+         f"ha derrotado a {perdedor.nombre} ({perdedor.rol}).")
+
     return texto
 
 
