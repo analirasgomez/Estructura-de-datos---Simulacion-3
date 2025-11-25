@@ -12,7 +12,7 @@ def ejecutar_simulacion():
     ANCHO, ALTO = 7, 7
     N_PERSONAS = 15
     N_MONEDAS_INICIALES = 30
-    TURNOS_MAX = 100
+    TURNOS_MAX = 50
 
     # Definición de territorios
     territorios = [
