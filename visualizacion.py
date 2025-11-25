@@ -2,6 +2,7 @@
 
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
+from matplotlib.lines import Line2D
 
 
 def graficas_roles(historial, roles):
@@ -61,8 +62,7 @@ def mapa_final(personas, monedas, territorios, ancho, alto):
             (t.x_min, t.y_min),
             t.x_max - t.x_min + 1,
             t.y_max - t.y_min + 1,
-            alpha=0.2,
-            label=t.nombre
+            alpha=0.2
         )
         ax.add_patch(rect)
 
@@ -90,15 +90,25 @@ def mapa_final(personas, monedas, territorios, ancho, alto):
         ys = [m["y"] + 0.5 for m in monedas]
         ax.scatter(xs, ys, marker="*", s=20, c="yellow")
 
+    # === LEYENDA PARA LOS COLORES DE LOS PUNTOS ===
+    handles_roles = [
+        Line2D([0], [0], marker='o', linestyle='', color=color, label=rol)
+        for rol, color in colores_por_rol.items()
+    ]
+    handle_monedas = Line2D(
+        [0], [0], marker='*', linestyle='', color='yellow', label='Monedas'
+    )
+
+    ax.legend(handles=handles_roles + [handle_monedas],
+              title="Leyenda",
+              loc="upper right")
+
     ax.set_xlim(0, ancho)
     ax.set_ylim(0, alto)
     ax.set_aspect("equal")
     ax.set_title("Mapa del turno final")
     ax.invert_yaxis()
-    plt.legend()
     plt.show()
-
-
 
 # ... (dejas tus funciones anteriores: graficas_roles, mapa_final, etc.)
 

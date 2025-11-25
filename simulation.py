@@ -9,16 +9,21 @@ from visualizacion import graficas_roles, mapa_final, animar_mapa
 
 
 def ejecutar_simulacion():
-    ANCHO, ALTO = 20, 20
-    N_PERSONAS = 50
-    N_MONEDAS_INICIALES = 80
+    ANCHO, ALTO = 7, 7
+    N_PERSONAS = 15
+    N_MONEDAS_INICIALES = 30
     TURNOS_MAX = 100
 
     # Definición de territorios
     territorios = [
-        Territorio("Bosque", 0, 9, 0, 9, "bosque"),
-        Territorio("Ciudad", 10, 19, 0, 9, "ciudad"),
-        Territorio("Montaña", 0, 19, 10, 19, "montaña"),
+        # parte superior izquierda (0–3, 0–3)
+        Territorio("Bosque", 0, 3, 0, 3, "bosque"),
+
+        # parte superior derecha (4–6, 0–3)
+        Territorio("Ciudad", 4, 6, 0, 3, "ciudad"),
+
+        # parte inferior completa (0–6, 4–6)
+        Territorio("Montaña", 0, 6, 4, 6, "montaña"),
     ]
 
     # Personas
